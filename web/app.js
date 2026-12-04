@@ -40,6 +40,7 @@ const DICT = {
     card_runtime: "Runtime settings", card_sync: "Sync", card_env: "Environment & stats",
     fetch_interval: "Fetch interval (min)", concurrency: "Download concurrency", conflict_rule: "Conflict rule",
     auto_download: "Auto-download new episodes", storage_limit: "Storage limit (MB, 0 = off)", ui_theme: "Theme",
+    theme_system: "System default", theme_light: "Light", theme_dark: "Dark",
     device_name: "This device", sync_now: "Sync now", save: "Save", sleep_off: "Sleep", sleep_end: "End of episode",
     sleep: "Sleep", sleep_end_s: "EP", queue_expand: "Expand",
     queue_collapse: "Collapse", gp_expand: "Expand", gp_collapse: "Collapse",
@@ -95,6 +96,7 @@ const DICT = {
     card_runtime: "运行参数", card_sync: "同步", card_env: "环境变量与统计",
     fetch_interval: "抓取间隔（分钟）", concurrency: "下载并发", conflict_rule: "冲突规则",
     auto_download: "新集自动下载", storage_limit: "存储上限（MB，0 = 关闭）", ui_theme: "主题",
+    theme_system: "系统默认", theme_light: "明亮", theme_dark: "黑暗",
     device_name: "本设备名称", sync_now: "立即同步", save: "保存", sleep_off: "睡眠", sleep_end: "本集播完即停",
     sleep: "睡眠", sleep_end_s: "集", queue_expand: "展开",
     queue_collapse: "收起", gp_expand: "展开", gp_collapse: "收起",
@@ -582,10 +584,18 @@ audio.addEventListener("ended", async () => {
   // progress, so a playlist item resumes where it left off.
   const finishedId = current && current.id;
   if (finishedId) {
-    const qe = queue.find((x) => x.id === finishedId);
+    const idx = queue.findIndex((x) => x.id === finishedId);
+    const qe = idx >= 0 ? queue[idx] : null;
     if (qe) { await api("/api/queue/" + qe.queue_id + "?device_id=" + encodeURIComponent(DEVICE), { method: "DELETE" }); }
     await loadQueue();
-    if (queue.length) { const ep = queue[0]; setBar(ep); play(); return; }
+    // Advance to the item that FOLLOWED the finished one in playlist order
+    // (queue[idx] after removal), not the top of the list. If the finished
+    // item was last, stop. If it was not in the queue (played from history /
+    // downloads / boot restore), continue from the top as before.
+    if (queue.length) {
+      const ep = idx >= 0 ? queue[idx] : queue[0];
+      if (ep) { setBar(ep); play(); return; }
+    }
   }
   setPlayIcon();
   if (sleepMode === "end") setSleep("0");
@@ -1419,6 +1429,8 @@ document.getElementById("s-save").addEventListener("click", async () => {
   document.body.dataset.theme = document.getElementById("s-theme").value;
   renderSettings();
 });
+// Apply the theme live as the user picks it, before saving.
+document.getElementById("s-theme").addEventListener("change", (e) => { document.body.dataset.theme = e.target.value; });
 document.getElementById("tts-save").addEventListener("click", async () => {
   await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
     tts_provider: document.getElementById("tts-provider").value,
@@ -1492,8 +1504,9 @@ async function bootPlayer() {
   }
 }
 bootPlayer();
-document.body.dataset.theme = "dark";
-api("/api/settings").then((s) => { document.body.dataset.theme = s.ui_theme || "dark"; });
+// Theme: follow the OS by default (no dark flash); the saved setting overrides.
+document.body.dataset.theme = "system";
+api("/api/settings").then((s) => { document.body.dataset.theme = s.ui_theme || "system"; });
 const segs = (location.hash || "#/updates").slice(2).split("/");
 const seg = segs;
 show(seg[0] || seg[0], seg[1]);

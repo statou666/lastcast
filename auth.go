@@ -226,7 +226,7 @@ func isAdmin(r *http.Request) bool {
 func publicPath(p string) bool {
 	switch p {
 	case "/login", "/setup", "/healthz", "/api/login", "/api/setup", "/api/logout",
-		"/style.css", "/app.js", "/favicon.svg", "/manifest.json",
+		"/style.css", "/app.js", "/favicon.svg", "/favicon.ico", "/manifest.json",
 		"/feeds.html", "/settings.html":
 		return true
 	}
@@ -449,12 +449,14 @@ func writeAuthPage(w http.ResponseWriter, mode, errMsg string) {
 	htmlPage := `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + title + `</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=29">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=29">
+<link rel="icon" href="/favicon.ico?v=29" sizes="any">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=29">
 <style>
-:root{--bg:#0b0a12;--panel:#151221;--line:#2b2444;--ink:#eceaf6;--mut:#9a94b8;--accent:#ff6b35}
+:root{--bg:#0a0f1c;--panel:#131c2e;--line:#2b3a52;--ink:#e9edf6;--mut:#8b96b0;--accent:#8b5cf6}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(900px 500px at 80% -10%,rgba(255,107,53,.12),transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI","PingFang SC",system-ui,sans-serif;padding:24px}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(900px 500px at 80% -10%,rgba(139,92,246,.12),transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI","PingFang SC",system-ui,sans-serif;padding:24px}
 .card{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
 .brand img{width:44px;height:44px;border-radius:12px}
@@ -462,9 +464,9 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radia
 h1{font-size:19px;margin:0 0 4px}
 p.sub{color:var(--mut);margin:0 0 20px;font-size:13px}
 label{display:block;color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:14px 0 6px}
-input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#1d1830;color:var(--ink);font:inherit}
-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,107,53,.15)}
-button{width:100%;margin-top:20px;padding:12px;border-radius:10px;border:0;background:linear-gradient(135deg,#ff6b35,#ff9a62);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#1a2538;color:var(--ink);font:inherit}
+input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,92,246,.15)}
+button{width:100%;margin-top:20px;padding:12px;border-radius:10px;border:0;background:linear-gradient(135deg,#8b5cf6,#a78bfa);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .err{color:#fb7185;font-size:13px;margin-top:14px;min-height:18px}
 </style></head><body>
 <form class="card" id="f">
