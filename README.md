@@ -33,9 +33,9 @@
 
 推荐配合 [RSSHub](https://github.com/DIYgod/RSSHub) 使用：任何 RSSHub 能生成的源（B 站、YouTube、知乎、微博……）都可以直接订阅，能够扩展这个应用的使用范围。
 
-<img src="docs/screenshots/updates-light.png" width="620" alt="更新页 · 明亮模式" />
+<img width="2243" height="1695" alt="Screenshot 2026-12-07 at 23-16-57 Lastcast" src="https://github.com/user-attachments/assets/5d3c15f2-9b9b-4b6b-9f6f-2ff9087e859c" />
+<img width="2243" height="1695" alt="Screenshot 2026-12-07 at 23-16-35 Lastcast" src="https://github.com/user-attachments/assets/f0f95ddb-9881-4048-9922-a58713b80408" />
 
-<img src="docs/screenshots/feeds-dark.png" width="620" alt="订阅页 · 黑暗模式" />
 
 ---
 
