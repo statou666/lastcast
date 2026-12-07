@@ -417,6 +417,7 @@ async function jumpSeg(delta) {
 async function play() {
   if (!current) return;
   const token = playToken;
+  current._streamRetried = false;
   try { audio.pause(); } catch (e) {}
   if (current.id && !current._posLoaded) {
     try {
@@ -524,21 +525,41 @@ audio.addEventListener("loadedmetadata", () => {
 audio.addEventListener("error", async () => {
   if (!current || !current.id) return;
   if (!String(audio.src || "").includes("/stream/")) return;
-  flash(t("not_ready"));
-  await api("/api/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ episode_id: current.id }) });
-  for (let i = 0; i < 40; i++) {
-    await new Promise((res) => setTimeout(res, 1500));
-    const ep = await api("/api/episodes/" + current.id + "?device_id=" + encodeURIComponent(DEVICE));
-    if (ep && ep.file) {
-      current.file = ep.file;
-      if (ep.duration_sec) current.duration_sec = ep.duration_sec;
-      audio.src = new URL(source(current), location.origin).href;
-      audio.currentTime = current.position || 0;
-      audio.play().catch(() => {});
-      return;
+  // Pause+resume aborts the stream connection, which fires MEDIA_ERR_NETWORK(2)
+  // / ABORTED(1). That is normal playback, so it must NEVER fall through to a
+  // full download (slow, ruins the experience). Retry the stream once from the
+  // saved position — a fresh server-side resolution for expiring URLs (bilibili
+  // DASH). Only a genuine decode / unsupported-container error (3/4) needs ffmpeg,
+  // so download is the right fallback for that case.
+  const code = audio.error ? audio.error.code : 0;
+  if (code === 3 || code === 4) {
+    current._streamRetried = false;
+    flash(t("not_ready"));
+    await api("/api/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ episode_id: current.id }) });
+    for (let i = 0; i < 40; i++) {
+      await new Promise((res) => setTimeout(res, 1500));
+      const ep = await api("/api/episodes/" + current.id + "?device_id=" + encodeURIComponent(DEVICE));
+      if (ep && ep.file) {
+        current.file = ep.file;
+        if (ep.duration_sec) current.duration_sec = ep.duration_sec;
+        audio.src = new URL(source(current), location.origin).href;
+        audio.currentTime = current.position || 0;
+        audio.play().catch(() => {});
+        return;
+      }
+      if (ep && ep.status === "error") { flash(t("not_ready")); return; }
     }
-    if (ep && ep.status === "error") { flash(t("not_ready")); return; }
+    return;
   }
+  if (!current._streamRetried) {
+    current._streamRetried = true;
+    pendingSeek = current.position || 0;
+    audio.src = new URL("/stream/" + current.id + "?fresh=1", location.origin).href;
+    audio.play().catch(() => {});
+    return;
+  }
+  current._streamRetried = false;
+  flash(t("not_ready"));
 });
 
 audio.addEventListener("timeupdate", () => {

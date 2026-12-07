@@ -161,7 +161,7 @@ func resolveAudioCandidates(ctx context.Context, enc, ctype, guid, desc string) 
 	}
 	hay := enc + "\n" + guid + "\n" + desc
 	if ref := biliRef(hay); ref != "" {
-		t, err := biliResolve(ctx, ref)
+		t, err := biliResolve(ctx, ref, false)
 		if err != nil {
 			return nil, 0, err
 		}

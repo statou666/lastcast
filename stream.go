@@ -169,11 +169,13 @@ func cacheSource(id int64, src, ctype string) {
 
 // streamSource resolves the URL a browser can play directly for this episode,
 // preferring an audio-only stream over the video container.
-func streamSource(ctx context.Context, id int64) (string, string, error) {
-	if v, ok := srcCache.Load(id); ok {
-		c := v.(cachedSource)
-		if time.Since(c.at) < 15*time.Minute {
-			return c.src, c.ctype, nil
+func streamSource(ctx context.Context, id int64, fresh bool) (string, string, error) {
+	if !fresh {
+		if v, ok := srcCache.Load(id); ok {
+			c := v.(cachedSource)
+			if time.Since(c.at) < 15*time.Minute {
+				return c.src, c.ctype, nil
+			}
 		}
 	}
 	var enc, ctype, guid, desc, kind, audioURL, videoURL string
@@ -189,7 +191,7 @@ func streamSource(ctx context.Context, id int64) (string, string, error) {
 	// bilibili first: RSSHub items only carry a player page, but the DASH audio
 	// URL is a browser-playable fMP4 with its ftyp+moov prefix inline.
 	if ref := biliRef(enc + "\n" + guid + "\n" + desc); ref != "" {
-		if t, err := biliResolve(ctx, ref); err == nil && t.URL != "" {
+		if t, err := biliResolve(ctx, ref, fresh); err == nil && t.URL != "" {
 			enrichFromBili(id, t)
 			if canPlay(ctx, t.URL, "audio/mp4") {
 				cacheSource(id, t.URL, "audio/mp4")
@@ -252,7 +254,7 @@ func enrichIfBili(ctx context.Context, id int64) {
 		return
 	}
 	if ref := biliRef(enc + "\n" + guid + "\n" + desc); ref != "" {
-		if t, err := biliResolve(ctx, ref); err == nil {
+		if t, err := biliResolve(ctx, ref, false); err == nil {
 			enrichFromBili(id, t)
 		}
 	}
@@ -312,12 +314,13 @@ func handleStream(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"error": "play_mode=segment: download first", "fallback": "segment"})
 		return
 	}
-	src, ctype, err := streamSource(r.Context(), int64(id))
+	fresh := r.URL.Query().Get("fresh") == "1"
+	src, ctype, err := streamSource(r.Context(), int64(id), fresh)
 	if err != nil {
 		writeJSON(w, map[string]any{"error": err.Error(), "fallback": "segment"})
 		return
 	}
-	proxyMedia(w, r, src, ctype)
+	proxyMedia(w, r, int64(id), src, ctype)
 	if dur == 0 {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -358,25 +361,42 @@ func genericContentType(ct string) bool {
 		strings.HasPrefix(ct, "binary/octet-stream") || strings.HasPrefix(ct, "application/binary")
 }
 
-func proxyMedia(w http.ResponseWriter, r *http.Request, src, ctype string) {
+func proxyMedia(w http.ResponseWriter, r *http.Request, id int64, src, ctype string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		writeJSON(w, map[string]any{"error": "method not allowed"})
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, src, nil)
-	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
-		return
+	doReq := func(u string) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(r.Context(), r.Method, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", uaLastcast)
+		req.Header.Set("Referer", refererFor(u))
+		if rg := r.Header.Get("Range"); rg != "" {
+			req.Header.Set("Range", rg)
+		}
+		return streamClient.Do(req)
 	}
-	req.Header.Set("User-Agent", uaLastcast)
-	req.Header.Set("Referer", refererFor(src))
-	if rg := r.Header.Get("Range"); rg != "" {
-		req.Header.Set("Range", rg)
-	}
-	resp, err := streamClient.Do(req)
+	resp, err := doReq(src)
 	if err != nil {
 		writeJSON(w, map[string]any{"error": "upstream: " + err.Error()})
 		return
+	}
+	// A cached upstream URL's signature can expire (bilibili DASH answers 403),
+	// which is what makes a pause+resume fall through to a full download. Re-resolve
+	// a fresh URL once and retry, so playback resumes from the stream instead.
+	if resp.StatusCode == http.StatusForbidden && id > 0 {
+		resp.Body.Close()
+		newSrc, newCt, rerr := streamSource(r.Context(), id, true)
+		if rerr == nil && newSrc != "" && newSrc != src {
+			src, ctype = newSrc, newCt
+			resp, err = doReq(src)
+			if err != nil {
+				writeJSON(w, map[string]any{"error": "upstream: " + err.Error()})
+				return
+			}
+		}
 	}
 	defer resp.Body.Close()
 	for _, h := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified", "ETag"} {

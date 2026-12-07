@@ -54,11 +54,13 @@ func biliRef(s string) string {
 // calls (view → playurl) and caches both the answer and its metadata. Bilibili's
 // DASH audio file has its ftyp+moov prefix inline (SegmentBase.initialization
 // 0-836), so the URL can be proxied straight into an <audio> element — no ffmpeg.
-func biliResolve(ctx context.Context, ref string) (biliTrack, error) {
+func biliResolve(ctx context.Context, ref string, fresh bool) (biliTrack, error) {
 	biliMu.Lock()
-	if t, ok := biliCache[ref]; ok && time.Since(biliAt[ref]) < 25*time.Minute {
-		biliMu.Unlock()
-		return t, nil
+	if !fresh {
+		if t, ok := biliCache[ref]; ok && time.Since(biliAt[ref]) < 25*time.Minute {
+			biliMu.Unlock()
+			return t, nil
+		}
 	}
 	biliMu.Unlock()
 
