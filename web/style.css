@@ -214,6 +214,8 @@ input[type="range"] { accent-color: var(--accent); padding: 0; min-height: 0; ba
 .view { max-width: 980px; margin: 0 auto; animation: viewin .22s ease both; }
 @keyframes viewin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .view h1 { font-size: clamp(20px, 2.4vw, 26px); margin: 0 0 16px; }
+.verline { margin: -12px 0 16px; }
+.ver { color: var(--mut); font-size: 12px; font-weight: 500; }
 
 /* mobile-only top bar */
 .mhead { display: none; }

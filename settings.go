@@ -82,6 +82,7 @@ func handleSettings(w http.ResponseWriter, r *http.Request) {
 		out[k] = store.getSetting(k, out[k])
 	}
 	out["is_admin"] = map[bool]string{true: "1", false: "0"}[admin]
+	out["version"] = version
 	if !admin {
 		out["tts_key"] = ""
 		out["http_proxy"] = ""

@@ -574,7 +574,11 @@ audio.addEventListener("timeupdate", () => {
   if (sleepAt && Date.now() >= sleepAt && !audio.paused) { audio.pause(); setPlayIcon(); sleepAt = 0; }
 });
 
-audio.addEventListener("pause", () => { if (!audio.ended) reportProgress({}); });
+// The play-bar icon must follow the real audio state, not just our own button:
+// the browser's native audio controls and the phone's mediaSession controls fire
+// play/pause on the element directly, so update the icon on those events too.
+audio.addEventListener("play", () => setPlayIcon());
+audio.addEventListener("pause", () => { setPlayIcon(); if (!audio.ended) reportProgress({}); });
 window.addEventListener("pagehide", () => reportProgress({}, true));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") reportProgress({}, true); });
 
@@ -1102,6 +1106,8 @@ async function detectVoices(silent) {
 async function renderSettings() {
   const s = await api("/api/settings");
   ADMIN = s.is_admin === "1";
+  const ver = document.getElementById("s-version");
+  if (ver) ver.textContent = "v" + (s.version || "dev");
   const note = document.getElementById("admin-note");
   if (note) note.hidden = ADMIN;
   for (const id of ["s-save", "tts-save", "tts-test", "tts-detect", "cache-clear", "cache-evict"]) {

@@ -61,6 +61,10 @@ func newTransport() *http.Transport {
 	}
 }
 
+// version is injected at build time via -ldflags "-X main.version=..."; the
+// Dockerfile passes the release tag. Local/dev builds show "dev".
+var version = "dev"
+
 func main() {
 	cfg = Config{
 		Port:          env("PORT", "8563"),

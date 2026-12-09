@@ -5,11 +5,12 @@
 # The binary is built in a Go builder stage, so `docker build` needs no local pmbin.
 FROM golang:1.26-alpine AS build
 WORKDIR /src
+ARG VERSION=dev
 COPY go.mod go.sum ./
 RUN go mod download
 COPY *.go ./
 COPY web ./web
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/lastcast .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/lastcast .
 
 FROM alpine:latest
 ARG MEDIA_TOOLS=1
