@@ -19,13 +19,18 @@
 | 来源 | 地址 | 说明 |
 |---|---|---|
 | GitHub Container Registry（默认） | `ghcr.io/statou666/lastcast:latest` / `:latest-slim` | 无需额外配置，tag 触发即构建 |
-| Docker Hub（可选） | `docker.io/<你的用户名>/lastcast` | 在仓库 Secrets 里配置后自动同步 |
+| Docker Hub | `docker.io/statou666/lastcast:latest` / `:latest-slim` | 已配置 Secrets，tag 触发时与 GHCR 同步推送 |
 
 直接使用：
 
 ```bash
+# GitHub Container Registry（默认）
 docker pull ghcr.io/statou666/lastcast:latest       # 完整版
 docker pull ghcr.io/statou666/lastcast:latest-slim  # 精简版
+
+# Docker Hub（同一镜像，二选一即可）
+docker pull statou666/lastcast:latest       # 完整版
+docker pull statou666/lastcast:latest-slim  # 精简版
 ```
 
 镜像 tag 跟着 git tag 走：`v0.1.1` → `0.1.1`、`0.1.1-slim`，同时更新 `latest` / `latest-slim`。
