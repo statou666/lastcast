@@ -166,6 +166,24 @@ function dayLabel(sec) {
 
 /* ---------- persistent player (never torn down by view switching) ---------- */
 const audio = document.getElementById("audio");
+// Browsers may start playback muted/blocked when play() runs after an async wait
+// (text/TTS segments are fetched before the first play). Prime the element with a
+// silent clip inside the user gesture so the later real play() is allowed to make
+// sound; without this a text episode can be silent until the user toggles mute.
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=";
+let audioPrimed = false;
+function primeAudio() {
+  if (audioPrimed) return;
+  audioPrimed = true;
+  try {
+    const prev = audio.getAttribute("src");
+    const restore = () => { try { if (prev) audio.src = prev; else audio.removeAttribute("src"); } catch (e) {} };
+    audio.src = SILENT_WAV;
+    const p = audio.play();
+    if (p && p.then) p.then(() => { try { audio.pause(); } catch (e) {} restore(); }).catch(restore);
+    else restore();
+  } catch (e) {}
+}
 const barTitle = document.getElementById("bar-title");
 const barFill = document.getElementById("bar-fill");
 const barTime = document.getElementById("bar-time");
@@ -416,6 +434,7 @@ async function jumpSeg(delta) {
 }
 async function play() {
   if (!current) return;
+  primeAudio();
   const token = playToken;
   current._streamRetried = false;
   try { audio.pause(); } catch (e) {}
