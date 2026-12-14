@@ -316,6 +316,17 @@ function renderBar() {
 // Everything else streams straight from the origin through /stream/{id}.
 const segEp = (ep) => !!ep && !ep.file && (ep.segments || 0) > 0 && (ep.kind === "text" || ep.kind === "video");
 
+// Progress percent for a list row. Segment episodes (text/video) advance by
+// segment, so their row bar must use segment_idx/segments to stay in sync with
+// the player bar (which shows segIdx/segTotal); plain episodes use position/duration.
+function progPct(ep) {
+  if (segEp(ep)) {
+    const segs = ep.segments || 0;
+    return segs ? Math.min(100, ((ep.segment_idx || 0) / segs) * 100) : 0;
+  }
+  return ep.duration_sec ? Math.min(100, (ep.position / ep.duration_sec) * 100) : 0;
+}
+
 function source(ep) {
   if (ep.dl_file) return ep.dl_file;
   if (ep.file) return "/media/" + ep.id;
@@ -867,7 +878,7 @@ function rowHtml(e) {
       <div class="t">
         <a class="title" data-act="openepisode" data-id="${e.id}" href="#/episode/${e.id}">${esc(e.title)}</a>
         <div class="sub">${[esc(e.feed_title || ""), fmtDur(e.duration_sec), tsOf(e) ? `<span class="time">${t("published")} ${timeAgo(tsOf(e))}</span>` : "", e.kind && e.kind !== "audio" ? `<span class="badge kind">${t("kind_" + e.kind)}</span>` : "", `<span class="badge ${e.status === "downloaded" ? "dl" : e.status === "error" ? "err" : "new"}">${t("status_" + e.status) || e.status}</span>`, e.completed ? `<span class="badge done">${t("chip_done")}</span>` : ""].filter(Boolean).join(" · ")}</div>
-        <div class="bar"><i style="width:${e.duration_sec ? Math.min(100, (e.position / e.duration_sec) * 100) : 0}%"></i></div>
+        <div class="bar"><i style="width:${progPct(e)}%"></i></div>
         <div class="notes" data-notes="${e.id}" hidden>${esc(e.description || "")}</div>
       </div>
       <div class="actions">
@@ -968,7 +979,7 @@ async function renderPlaylist() {
       <div class="t">
         <a class="title" data-act="openepisode" data-id="${ep.id}" href="#/episode/${ep.id}">${esc(ep.title)}</a>
         <div class="sub">${[esc(ep.feed_title || ""), fmtDur(ep.duration_sec), ep.position ? fmtTime(ep.position) : "", ep.completed ? t("chip_done") : ""].filter(Boolean).join(" · ")}</div>
-        <div class="bar"><i style="width:${ep.duration_sec ? Math.min(100, (ep.position / ep.duration_sec) * 100) : 0}%"></i></div>
+        <div class="bar"><i style="width:${progPct(ep)}%"></i></div>
       </div>
       <div class="actions">
         <button data-act="plplay" data-id="${ep.queue_id}">▶</button>

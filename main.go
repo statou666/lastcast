@@ -652,14 +652,17 @@ func handleListEpisodes(w http.ResponseWriter, r *http.Request) {
 	uid := userID(r)
 	q := `SELECT e.id,e.feed_id,COALESCE(f.title,''),e.guid,COALESCE(e.title,''),e.kind,COALESCE(e.video_url,''),COALESCE(e.description,''),COALESCE(e.enclosure_url,''),e.published_at,e.duration_sec,e.status,COALESCE(e.file_path,''),COALESCE(e.segments,0),COALESCE(e.segments_done,0),
 		EXISTS(SELECT 1 FROM favorites fv WHERE fv.episode_id=e.id AND fv.user_id=?), COALESCE(e.added_at,0), COALESCE(e.updated_at,0),
-		COALESCE(NULLIF(e.cover_url,''), COALESCE(NULLIF(f.cover_url,''),''))
-		FROM episodes e JOIN feeds f ON f.id=e.feed_id WHERE f.user_id=?`
+		COALESCE(NULLIF(e.cover_url,''), COALESCE(NULLIF(f.cover_url,''),'')),
+		COALESCE(p.position_sec,0), COALESCE(p.segment_idx,0)
+		FROM episodes e JOIN feeds f ON f.id=e.feed_id
+		LEFT JOIN (SELECT episode_id, position_sec, segment_idx, ROW_NUMBER() OVER (PARTITION BY episode_id ORDER BY updated_at DESC) rn FROM progress WHERE user_id=?) p ON p.episode_id=e.id AND p.rn=1
+		WHERE f.user_id=?`
 	var rows *sql.Rows
 	var err error
 	if feedID > 0 {
-		rows, err = store.db.Query(q+` AND e.feed_id=? ORDER BY (e.published_at IS NULL OR e.published_at = 0), e.published_at DESC, e.added_at DESC, e.id DESC LIMIT ?`, uid, uid, feedID, limit)
+		rows, err = store.db.Query(q+` AND e.feed_id=? ORDER BY (e.published_at IS NULL OR e.published_at = 0), e.published_at DESC, e.added_at DESC, e.id DESC LIMIT ?`, uid, uid, uid, feedID, limit)
 	} else {
-		rows, err = store.db.Query(q+` ORDER BY (e.published_at IS NULL OR e.published_at = 0), e.published_at DESC, e.added_at DESC, e.id DESC LIMIT ?`, uid, uid, limit)
+		rows, err = store.db.Query(q+` ORDER BY (e.published_at IS NULL OR e.published_at = 0), e.published_at DESC, e.added_at DESC, e.id DESC LIMIT ?`, uid, uid, uid, limit)
 	}
 	if err != nil {
 		fatal(err)
@@ -671,7 +674,8 @@ func handleListEpisodes(w http.ResponseWriter, r *http.Request) {
 		var desc, file, video sql.NullString
 		var fav int
 		if err := rows.Scan(&e.ID, &e.FeedID, &e.FeedTitle, &e.Guid, &e.Title, &e.Kind, &video, &desc, &e.EnclosureURL,
-			&e.PublishedAt, &e.DurationSec, &e.Status, &file, &e.Segments, &e.SegmentsDone, &fav, &e.AddedAt, &e.FeedUpdatedAt, &e.CoverURL); err != nil {
+			&e.PublishedAt, &e.DurationSec, &e.Status, &file, &e.Segments, &e.SegmentsDone, &fav, &e.AddedAt, &e.FeedUpdatedAt, &e.CoverURL,
+			&e.Position, &e.SegmentIdx); err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return
 		}

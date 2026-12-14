@@ -325,7 +325,9 @@ func (d *Downloader) prepareSegments(ctx context.Context, id int64) ([]string, s
 		}
 		sp := filepath.Join(segDir, fmt.Sprintf("%d.mp3", i+1))
 		if st, err := os.Stat(sp); err != nil || st.Size() == 0 {
+			ttsRenderMu.Lock()
 			data, err := cfg.speak(ctx, segs[i])
+			ttsRenderMu.Unlock()
 			if err != nil {
 				store.logEvent("episode", guid, "tts_error: "+err.Error())
 				return nil, "", cfg, "", fmt.Errorf("chunk %d: %w", i+1, err)
@@ -339,6 +341,11 @@ func (d *Downloader) prepareSegments(ctx context.Context, id int64) ([]string, s
 	}
 	return segs, segDir, cfg, guid, nil
 }
+
+// ttsRenderMu serializes TTS requests. The Edge-TTS backend misbehaves (returns
+// identical truncated audio) when several segments are synthesized at once, which
+// made some paragraphs play as ~1s of silence. One request at a time avoids it.
+var ttsRenderMu sync.Mutex
 
 // renderOneSegment renders just one paragraph (the player asks for the next one
 // only when it needs it, so switching episodes never queues a whole article).
@@ -361,7 +368,9 @@ func (d *Downloader) renderOneSegment(ctx context.Context, id int64, n int) erro
 		_, _ = store.db.Exec(`UPDATE episodes SET segments=? WHERE id=?`, len(segs), id)
 		return nil
 	}
+	ttsRenderMu.Lock()
 	data, err := cfg.speak(ctx, segs[n-1])
+	ttsRenderMu.Unlock()
 	if err != nil {
 		store.logEvent("episode", guid, "tts_error: "+err.Error())
 		return fmt.Errorf("chunk %d: %w", n, err)
