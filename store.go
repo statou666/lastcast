@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS episodes(
   link TEXT NOT NULL DEFAULT '', full_text TEXT NOT NULL DEFAULT '', images TEXT NOT NULL DEFAULT '',
   kind TEXT NOT NULL DEFAULT 'audio',
   published_at INTEGER, duration_sec INTEGER,
+  updated_at INTEGER NOT NULL DEFAULT 0,
   file_path TEXT, status TEXT NOT NULL DEFAULT 'new',
   UNIQUE(feed_id, guid)
 );
@@ -88,6 +89,12 @@ CREATE TABLE IF NOT EXISTS favorites(
   episode_id INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, episode_id)
+);
+CREATE TABLE IF NOT EXISTS queue(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL DEFAULT 0,
+  episode_id INTEGER NOT NULL, device_id TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL,
+  UNIQUE(user_id, episode_id, device_id)
 );
 CREATE INDEX IF NOT EXISTS idx_episodes_feed ON episodes(feed_id);
 CREATE INDEX IF NOT EXISTS idx_episodes_feed_pub ON episodes(feed_id, published_at DESC);

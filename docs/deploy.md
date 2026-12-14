@@ -6,10 +6,10 @@
 
 | | 完整版 `lastcast:latest` | 精简版 `lastcast:slim` |
 |---|---|---|
-| 体积 | 约 511 MB | 约 43.5 MB |
-| ffmpeg / ffprobe / yt-dlp | 内置 | 不带，需外部提供 |
+| ffmpeg / ffprobe | 内置 | 内置 |
+| yt-dlp | 内置 | 不带，需外部提供 |
 | 在线播放 / TTS | ✅ | ✅ |
-| 下载（转码、标签、封面） | ✅ | ⚠️ 无 ffmpeg 时退化为原始音频直接保存 |
+| 下载（转码、标签、封面） | ✅ | ✅ |
 | YouTube 等需要 yt-dlp 的源 | ✅ | ⚠️ 需外部 yt-dlp |
 
 ## 预构建镜像（推荐，CI 构建）
@@ -73,9 +73,9 @@ docker run -d --name lastcast --restart unless-stopped \
 > `sudo chown -R 65532:65532 /srv/lastcast/downloads`。
 > 直接使用命名卷（`lastcast-data`）则不需要处理权限。
 
-## 方式二：Docker 精简版（不带 ffmpeg / yt-dlp）
+## 方式二：Docker 精简版（含 ffmpeg，不含 yt-dlp）
 
-适合已经有 ffmpeg / yt-dlp、或想保持镜像极小的场景：
+适合想保持镜像较小、且不需要 yt-dlp 的场景（已内置 ffmpeg / ffprobe）：
 
 ```bash
 docker build --build-arg MEDIA_TOOLS=0 -t lastcast:slim .
@@ -84,15 +84,13 @@ docker run -d --name lastcast --restart unless-stopped \
   -p 8563:8563 -v lastcast-data:/data lastcast:slim
 ```
 
-没有媒体工具时：在线播放、TTS 正常；下载会退化为「原始音频直接保存」；YouTube 等必须 yt-dlp 的源会明确报错。
+精简版已内置 ffmpeg：在线播放、TTS、下载（转码 / 标签 / 封面）都正常；仅 YouTube 等必须 yt-dlp 的源会明确报错。
 
-要让精简版恢复完整能力，可以把二进制挂进容器（**必须是 musl 静态版**；glibc 静态版 ffmpeg 在 Alpine 里无法解析域名）：
+如需 yt-dlp，可以把 musl 静态版二进制挂进容器（glibc 版在 Alpine 里无法运行）：
 
 ```bash
 docker run -d --name lastcast --restart unless-stopped \
   -p 8563:8563 -v lastcast-data:/data \
-  -v /opt/tools/ffmpeg:/usr/local/bin/ffmpeg:ro \
-  -v /opt/tools/ffprobe:/usr/local/bin/ffprobe:ro \
   -v /opt/tools/yt-dlp:/usr/local/bin/yt-dlp:ro \
   lastcast:slim
 ```
@@ -100,8 +98,6 @@ docker run -d --name lastcast --restart unless-stopped \
 或者把工具放进 `/data/bin`，用环境变量指定：
 
 ```bash
--e FFMPEG_PATH=/data/bin/ffmpeg
--e FFPROBE_PATH=/data/bin/ffprobe
 -e YTDLP_PATH=/data/bin/yt-dlp
 ```
 
