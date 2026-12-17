@@ -457,6 +457,13 @@ async function play() {
         if (fresh.duration_sec) current.duration_sec = fresh.duration_sec;
         if (fresh.file) current.file = fresh.file;
         if (fresh.cover_url) current.cover_url = fresh.cover_url;
+        // Merge the media-resolution fields too. After a page refresh the player
+        // bar is restored from a snapshot that may lack audio_url/video_url or
+        // carry a stale enclosure; without these, streamSource cannot resolve
+        // feeds whose enclosure is a redirect, so play() silently does nothing.
+        for (const k of ["enclosure_url", "audio_url", "video_url", "guid", "description", "kind", "dl_file"]) {
+          if (fresh[k]) current[k] = fresh[k];
+        }
       }
     } catch (e) { /* offline: play from the cached position */ }
     current._posLoaded = true;
@@ -1545,9 +1552,13 @@ async function bootPlayer() {
       current = { id: ep.id, title: ep.title, feed_title: ep.feed_title, position: ep.position || 0,
         duration_sec: ep.duration_sec || 0, cover_url: ep.cover_url || "", file: ep.file || null,
         enclosure_url: ep.enclosure_url, dl_file: ep.dl_file || "", kind: ep.kind,
+        audio_url: ep.audio_url || "", video_url: ep.video_url || "",
+        guid: ep.guid || "", description: ep.description || "",
         segments: ep.segments || 0, segment_idx: ep.segment_idx || 0, completed: ep.completed };
       setBar(current);
-      current._posLoaded = true;
+      // Leave _posLoaded false so the first play() re-fetches the episode: the
+      // stream needs fields this snapshot may not carry (audio_url/video_url,
+      // description, guid), and a stale enclosure can 403 after a refresh.
       renderBar();
       saveLastEpisode();
       return;
