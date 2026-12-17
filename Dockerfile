@@ -24,6 +24,10 @@ LABEL org.opencontainers.image.title="Lastcast" \
 WORKDIR /app
 COPY --from=build /out/lastcast /app/lastcast
 COPY web /app/web
+# Create the data directory owned by the runtime user (65532). Without this,
+# named-volume mounts (e.g. fnOS app packages) land root-owned and the
+# non-root container cannot create its SQLite DB -> SQLITE_CANTOPEN.
+RUN mkdir -p /data/cache/tmp && chown -R 65532:65532 /data
 ENV PORT=8563 DATA_DIR=/data WEB_DIR=/app/web HOME=/data TMPDIR=/data/cache/tmp
 EXPOSE 8563
 USER 65532:65532
